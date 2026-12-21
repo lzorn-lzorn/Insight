@@ -1,0 +1,225 @@
+{
+    "version": 1,
+    "schema": {
+        "title": "FileInsight",
+        "size": [
+            1920,
+            1080
+        ],
+        "resizable": true,
+        "minimizable": true,
+        "maximizable": true,
+        "closable": true,
+        "visible": true,
+        "decorated": true,
+        "always_on_top": false,
+        "children_layout": "DontCare"
+    },
+    "root": {
+        "type": "CanvasPanel",
+        "clip_children": true,
+        "background_top": {
+            "r": 80,
+            "g": 134,
+            "b": 196,
+            "a": 255
+        },
+        "background_bottom": {
+            "r": 225,
+            "g": 235,
+            "b": 250,
+            "a": 255
+        },
+        "children": [
+            {
+                "type": "Image",
+                "source": "bg/bg.png",
+                "fit": "Cover",
+                "fit_anchor": [
+                    0,
+                    0
+                ],
+                "white_transparent": true,
+                "slot": {
+                    "type": "CanvasSlot",
+                    "layout": "StretchAll"
+                }
+            },
+            {
+                "type": "VerticalBox",
+                "spacing": 24,
+                "justify": "Center",
+                "align": "Stretch",
+                "slot": {
+                    "type": "CanvasSlot",
+                    "anchors": {
+                        "min": [
+                            0.623,
+                            0.28
+                        ],
+                        "max": [
+                            0.905,
+                            0.72
+                        ]
+                    },
+                    "layout": "StretchAll"
+                },
+                "children": [
+                    {
+                        "type": "Button",
+                        "text": "打开图录",
+                        "icon": "folder",
+                        "icon_size": 42,
+                        "font_size": 32,
+                        "font_weight": 400,
+                        "background_color": {
+                            "r": 255,
+                            "g": 255,
+                            "b": 255,
+                            "a": 215
+                        },
+                        "text_color": {
+                            "r": 48,
+                            "g": 52,
+                            "b": 62,
+                            "a": 255
+                        },
+                        "corner_radius": 16,
+                        "padding": {
+                            "left": 36,
+                            "top": 24,
+                            "right": 36,
+                            "bottom": 24
+                        },
+                        "min_height": 140,
+                        "on_click": "OnOpenDirectory",
+                        "slot": {
+                            "type": "FlexibleSlot",
+                            "flex_grow": 0,
+                            "margin": {
+                                "left": 0,
+                                "top": 0,
+                                "right": 0,
+                                "bottom": 0
+                            }
+                        },
+                        "hover_background_color": {
+                            "r": 255,
+                            "g": 255,
+                            "b": 255,
+                            "a": 232
+                        },
+                        "pressed_background_color": {
+                            "r": 236,
+                            "g": 240,
+                            "b": 248,
+                            "a": 215
+                        }
+                    },
+                    {
+                        "type": "Button",
+                        "text": "打开文件",
+                        "icon": "folder",
+                        "icon_size": 42,
+                        "font_size": 32,
+                        "font_weight": 400,
+                        "background_color": {
+                            "r": 255,
+                            "g": 255,
+                            "b": 255,
+                            "a": 215
+                        },
+                        "text_color": {
+                            "r": 48,
+                            "g": 52,
+                            "b": 62,
+                            "a": 255
+                        },
+                        "corner_radius": 16,
+                        "padding": {
+                            "left": 36,
+                            "top": 24,
+                            "right": 36,
+                            "bottom": 24
+                        },
+                        "min_height": 140,
+                        "on_click": "OnOpenFile",
+                        "slot": {
+                            "type": "FlexibleSlot",
+                            "flex_grow": 0,
+                            "margin": {
+                                "left": 0,
+                                "top": 0,
+                                "right": 0,
+                                "bottom": 0
+                            }
+                        },
+                        "hover_background_color": {
+                            "r": 255,
+                            "g": 255,
+                            "b": 255,
+                            "a": 232
+                        },
+                        "pressed_background_color": {
+                            "r": 236,
+                            "g": 240,
+                            "b": 248,
+                            "a": 215
+                        }
+                    },
+                    {
+                        "type": "Button",
+                        "text": "最近文件",
+                        "icon": "folder",
+                        "icon_size": 42,
+                        "font_size": 32,
+                        "font_weight": 400,
+                        "background_color": {
+                            "r": 255,
+                            "g": 255,
+                            "b": 255,
+                            "a": 215
+                        },
+                        "text_color": {
+                            "r": 48,
+                            "g": 52,
+                            "b": 62,
+                            "a": 255
+                        },
+                        "corner_radius": 16,
+                        "padding": {
+                            "left": 36,
+                            "top": 24,
+                            "right": 36,
+                            "bottom": 24
+                        },
+                        "min_height": 140,
+                        "on_click": "OnRecent",
+                        "slot": {
+                            "type": "FlexibleSlot",
+                            "flex_grow": 0,
+                            "margin": {
+                                "left": 0,
+                                "top": 0,
+                                "right": 0,
+                                "bottom": 0
+                            }
+                        },
+                        "hover_background_color": {
+                            "r": 255,
+                            "g": 255,
+                            "b": 255,
+                            "a": 232
+                        },
+                        "pressed_background_color": {
+                            "r": 236,
+                            "g": 240,
+                            "b": 248,
+                            "a": 215
+                        }
+                    }
+                ]
+            }
+        ]
+    }
+}

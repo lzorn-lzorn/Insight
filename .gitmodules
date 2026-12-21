@@ -1,0 +1,31 @@
+# Insight 外部依赖子模块清单。
+# 注意: 除 SDL(已重 pin 到 release-3.4.22)外, 其余条目初始提交登记的 pin 在上游不可达
+# (历史遗留), 待各库正式接入(architecture.md §7.1)时重 pin 到上游发布版。
+[submodule "external/SDL"]
+    path = external/SDL
+    url = https://github.com/libsdl-org/SDL.git
+    branch = release-3.4.22
+[submodule "external/assimp"]
+    path = external/assimp
+    url = https://github.com/assimp/assimp.git
+[submodule "external/cgltf"]
+    path = external/cgltf
+    url = https://github.com/jkuhlmann/cgltf.git
+[submodule "external/libavif"]
+    path = external/libavif
+    url = https://github.com/AOMediaCodec/libavif.git
+[submodule "external/libjpeg-turbo"]
+    path = external/libjpeg-turbo
+    url = https://github.com/libjpeg-turbo/libjpeg-turbo.git
+[submodule "external/libpng"]
+    path = external/libpng
+    url = https://github.com/pnggroup/libpng.git
+[submodule "external/libwebp"]
+    path = external/libwebp
+    url = https://github.com/webmproject/libwebp.git
+[submodule "external/ovstage"]
+    path = external/ovstage
+    url = https://github.com/NVIDIA-Omniverse/ovstage.git
+[submodule "external/ufbx"]
+    path = external/ufbx
+    url = https://github.com/ufbx/ufbx.git

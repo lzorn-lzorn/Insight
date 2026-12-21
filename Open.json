@@ -1,0 +1,189 @@
+{
+  "version": 1,
+  "schema": {
+    "title": "Insight",
+    "size": [
+      1920,
+      1080
+    ],
+    "minimizable": true,
+    "maximizable": true,
+    "resizable": true,
+    "closable": true,
+    "focusable": true,
+    "active": true
+  },
+  "root": {
+    "type": "CanvasPanel",
+    "name": "Root",
+    "slot": {
+      "type": "CanvasSlot",
+      "layout": "StretchAll"
+    },
+    "children": [
+      {
+        "type": "CanvasPanel",
+        "name": "open",
+        "slot": {
+          "type": "CanvasSlot",
+          "position": [
+            13.000000152391282,
+            -280.9999938822187
+          ],
+          "size": [
+            1920.000026394561,
+            1079.999953866004
+          ],
+          "pivot": [
+            0,
+            0
+          ]
+        },
+        "children": [
+          {
+            "type": "CanvasPanel",
+            "name": "IMG_0133",
+            "slot": {
+              "type": "CanvasSlot",
+              "position": [
+                13.000043870855961,
+                -281.00001193930586
+              ],
+              "size": [
+                1920.0001195208977,
+                1220.0000314710217
+              ],
+              "pivot": [
+                0,
+                0
+              ]
+            },
+            "children": []
+          },
+          {
+            "type": "CanvasPanel",
+            "name": "open",
+            "slot": {
+              "type": "CanvasSlot",
+              "position": [
+                13.000000152391294,
+                -280.99999388221863
+              ],
+              "size": [
+                1920.000026394561,
+                1079.999953866004
+              ],
+              "pivot": [
+                0,
+                0
+              ]
+            },
+            "children": []
+          },
+          {
+            "type": "TextBlock",
+            "name": "Open Directory",
+            "slot": {
+              "type": "CanvasSlot",
+              "position": [
+                1310.999949051361,
+                -90.00000355952324
+              ],
+              "size": [
+                450.99985785050376,
+                61.999991865004745
+              ],
+              "pivot": [
+                0,
+                0
+              ]
+            },
+            "text": "",
+            "font_color": {
+              "r": 0,
+              "g": 0,
+              "b": 0,
+              "a": 255
+            },
+            "font_size": 16,
+            "font": "sans-serif",
+            "word_wrap": true,
+            "horizontal_alignment": "Start",
+            "vertical_alignment": "Top"
+          },
+          {
+            "type": "CanvasPanel",
+            "name": "Rectangle",
+            "slot": {
+              "type": "CanvasSlot",
+              "position": [
+                1265,
+                66
+              ],
+              "size": [
+                542,
+                113
+              ],
+              "pivot": [
+                0,
+                0
+              ]
+            },
+            "children": []
+          },
+          {
+            "type": "TextBlock",
+            "name": "Open File",
+            "slot": {
+              "type": "CanvasSlot",
+              "position": [
+                1310.9999489917564,
+                87.99999644047676
+              ],
+              "size": [
+                450.99985785050376,
+                61.999991865004745
+              ],
+              "pivot": [
+                0,
+                0
+              ]
+            },
+            "text": "",
+            "font_color": {
+              "r": 0,
+              "g": 0,
+              "b": 0,
+              "a": 255
+            },
+            "font_size": 16,
+            "font": "sans-serif",
+            "word_wrap": true,
+            "horizontal_alignment": "Start",
+            "vertical_alignment": "Top"
+          },
+          {
+            "type": "CanvasPanel",
+            "name": "Rectangle",
+            "slot": {
+              "type": "CanvasSlot",
+              "position": [
+                1265,
+                -119
+              ],
+              "size": [
+                542,
+                113
+              ],
+              "pivot": [
+                0,
+                0
+              ]
+            },
+            "children": []
+          }
+        ]
+      }
+    ]
+  }
+}
