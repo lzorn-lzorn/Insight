@@ -1,0 +1,11 @@
+.{
+    .name = .insight,
+    .version = "0.1.0",
+    .fingerprint = 0xfe3413db423e3e79,
+    .minimum_zig_version = "0.17.0",
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "src",
+    },
+}

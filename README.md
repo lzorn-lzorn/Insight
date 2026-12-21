@@ -1,6 +1,6 @@
 Insight 是一个通用的文件阅读和编辑工具. 
 
-- [] 文本文件(基础文件编辑器): txt, log, json, xml, yml, code
+- [] 文本文件(基础文件编辑器): txt, log, json, xml, yml, code, md, csv, ini, conf, toml
 - [] 图片文件(基础图片编辑功能): jpg/jpeg, png, gif, webp, bmp, svg
 - [] 视频文件(附带视频播放器): mp4, mkv, webm, mov, avi, h264, h265
 - [] 音频文件(附带音乐播放器): mp3, flac, wav, ogg, opus, aiff
