@@ -38,14 +38,20 @@ pub fn build(b: *std.Build) !void {
     mod.addImport("backend", backend_mod);
     mod.addImport("generic", generic_mod);
 
-    // FreeType(infra/font.zig 文字栅格化): 系统库; macOS 上 Homebrew 安装在 /opt/homebrew。
-    if (target.result.os.tag != .windows) {
+    const exe = b.addExecutable(.{ .name = "insight", .root_module = mod });
+
+    // FreeType(infra/font.zig 文字栅格化): Windows 上由 external/freetype 子模块源码
+    // 构建静态库(产物在 build/freetype/freetype.lib, 脚本与 SDL 同款 CMake+zig cc 流程)。
+    // 非 Windows 沿用系统库; macOS 上 Homebrew 安装在 /opt/homebrew。
+    if (target.result.os.tag == .windows) {
+        const ft_build = b.addSystemCommand(&.{ "powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "build/freetype-build.ps1" });
+        exe.step.dependOn(&ft_build.step);
+        mod.addLibraryPath(b.path("build/freetype"));
+    } else {
         mod.addLibraryPath(.{ .cwd_relative = "/opt/homebrew/lib" });
         mod.addRPath(.{ .cwd_relative = "/opt/homebrew/lib" });
     }
     mod.linkSystemLibrary("freetype", .{});
-
-    const exe = b.addExecutable(.{ .name = "insight", .root_module = mod });
 
     if (!is_headless) {
         // SDL3: 由 external/SDL 子模块源码构建的共享库(产物在 build/sdl)。构建命令:

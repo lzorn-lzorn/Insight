@@ -27,19 +27,29 @@ pub const FontAtlas = struct {
     allocator: std.mem.Allocator,
     device: *platform.Rhi,
     size: u32 = 1024,
-    pixels: []u8, // R8 整图 CPU 缓冲
+    /// RGBA8 整图 CPU 缓冲(白色字形 + 覆盖率 alpha; 空区为透明白, 避免边缘采样渗色)。
+    pixels: []u8,
     tex: rhi.TextureId,
     cursor_x: u32 = 0,
     cursor_y: u32 = 0,
     row_h: u32 = 0,
     dirty: bool = false,
     glyphs: std.AutoHashMapUnmanaged(GlyphKey, Glyph) = .empty,
+    /// 扩容时退役的旧纹理: 调用方在上一帧命令提交后经 releaseRetired 释放。
+    retired: std.ArrayListUnmanaged(rhi.TextureId) = .empty,
 
     pub fn init(allocator: std.mem.Allocator, device: *platform.Rhi) !FontAtlas {
-        const pixels = try allocator.alloc(u8, 1024 * 1024);
-        @memset(pixels, 0);
+        const pixels = try allocator.alloc(u8, 1024 * 1024 * 4);
+        // 默认 alpha=0, rgb=255(白色字形, 见 infra/font.zig renderText 的约定)。
+        var i: usize = 0;
+        while (i < pixels.len) : (i += 4) {
+            pixels[i] = 255;
+            pixels[i + 1] = 255;
+            pixels[i + 2] = 255;
+            pixels[i + 3] = 0;
+        }
         const tex = try device.createTexture(.{
-            .format = .r8_unorm,
+            .format = .r8g8b8a8_unorm,
             .usage = .sampler,
             .width = 1024,
             .height = 1024,
@@ -53,6 +63,7 @@ pub const FontAtlas = struct {
     }
 
     pub fn deinit(self: *FontAtlas) void {
+        self.releaseRetired();
         self.glyphs.deinit(self.allocator);
         self.allocator.free(self.pixels);
         self.device.releaseTexture(self.tex);
@@ -91,8 +102,15 @@ pub const FontAtlas = struct {
             var y: u32 = 0;
             while (y < gb.height) : (y += 1) {
                 const src = gb.buffer[y * gb.pitch ..][0..gb.width];
-                const dst = self.pixels[(py + y) * self.size + px ..][0..gb.width];
-                @memcpy(dst, src);
+                const dst_row = self.pixels[@as(usize, py + y) * self.size * 4 + px * 4 ..][0 .. @as(usize, gb.width) * 4];
+                var x: u32 = 0;
+                while (x < gb.width) : (x += 1) {
+                    // RGBA8: 白色字形 + 覆盖率 alpha
+                    dst_row[x * 4 + 0] = 255;
+                    dst_row[x * 4 + 1] = 255;
+                    dst_row[x * 4 + 2] = 255;
+                    dst_row[x * 4 + 3] = src[x];
+                }
             }
         }
 
@@ -117,16 +135,42 @@ pub const FontAtlas = struct {
 
     fn grow(self: *FontAtlas) void {
         const new_size = self.size * 2;
-        const new_pixels = self.allocator.alloc(u8, @as(usize, new_size) * new_size) catch return;
-        @memset(new_pixels, 0);
+        const new_pixels = self.allocator.alloc(u8, @as(usize, new_size) * new_size * 4) catch return;
+        // 默认 alpha=0, rgb=255(与 init 一致)
+        var i: usize = 0;
+        while (i < new_pixels.len) : (i += 4) {
+            new_pixels[i] = 255;
+            new_pixels[i + 1] = 255;
+            new_pixels[i + 2] = 255;
+            new_pixels[i + 3] = 0;
+        }
         // 旧内容整体迁移(UV 不变, 因为字形位置未动)
         var y: u32 = 0;
         while (y < self.size) : (y += 1) {
-            @memcpy(new_pixels[@as(usize, y) * new_size ..][0..self.size], self.pixels[@as(usize, y) * self.size ..][0..self.size]);
+            @memcpy(new_pixels[@as(usize, y) * new_size * 4 ..][0 .. self.size * 4], self.pixels[@as(usize, y) * self.size * 4 ..][0 .. self.size * 4]);
         }
+        // GPU 纹理同步扩容; 旧纹理延迟到下一帧提交后释放(本帧命令可能仍引用它)。
+        const new_tex = self.device.createTexture(.{
+            .format = .r8g8b8a8_unorm,
+            .usage = .sampler,
+            .width = new_size,
+            .height = new_size,
+        }) catch {
+            self.allocator.free(new_pixels);
+            return;
+        };
         self.allocator.free(self.pixels);
         self.pixels = new_pixels;
+        self.retired.append(self.allocator, self.tex) catch {};
+        self.tex = new_tex;
         self.size = new_size;
+    }
+
+    /// 释放扩容时退役的旧纹理。调用时机: 上一帧命令已 submit 之后
+    /// (UiRenderer.beginFrame 开头), 保证不再有在途命令引用旧纹理。
+    pub fn releaseRetired(self: *FontAtlas) void {
+        for (self.retired.items) |t| self.device.releaseTexture(t);
+        self.retired.clearRetainingCapacity();
     }
 
     /// 有新字形时返回 true(renderer 整图重传)。

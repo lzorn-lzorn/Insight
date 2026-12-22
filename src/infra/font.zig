@@ -40,14 +40,22 @@ const FontCandidate = struct {
     face_index: c_long,
 };
 
-/// 字体候选(常规 / 粗体): 优先 macOS 系统中文黑体, 其次其它常见位置。
+/// 字体候选(常规 / 粗体): 按平台排序 —— Windows 用系统自带微软雅黑/宋体/Segoe,
+/// macOS 优先系统中文黑体, Linux 用 Noto CJK/DejaVu。
 const regular_candidates = [_]FontCandidate{
+    .{ .path = "C:/Windows/Fonts/msyh.ttc", .face_index = 0 }, // 微软雅黑(常规)
+    .{ .path = "C:/Windows/Fonts/simhei.ttf", .face_index = 0 }, // 黑体
+    .{ .path = "C:/Windows/Fonts/simsun.ttc", .face_index = 0 }, // 宋体
+    .{ .path = "C:/Windows/Fonts/segoeui.ttf", .face_index = 0 }, // Segoe UI(纯西文兜底)
     .{ .path = "/System/Library/Fonts/Hiragino Sans GB.ttc", .face_index = 0 },
     .{ .path = "/System/Library/Fonts/STHeiti Medium.ttc", .face_index = 1 },
     .{ .path = "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", .face_index = 0 },
     .{ .path = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", .face_index = 0 },
 };
 const bold_candidates = [_]FontCandidate{
+    .{ .path = "C:/Windows/Fonts/msyhbd.ttc", .face_index = 0 }, // 微软雅黑(粗体)
+    .{ .path = "C:/Windows/Fonts/simhei.ttf", .face_index = 0 },
+    .{ .path = "C:/Windows/Fonts/segoeuib.ttf", .face_index = 0 },
     .{ .path = "/System/Library/Fonts/Hiragino Sans GB.ttc", .face_index = 2 },
     .{ .path = "/System/Library/Fonts/STHeiti Medium.ttc", .face_index = 1 },
     .{ .path = "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc", .face_index = 0 },
@@ -79,7 +87,9 @@ pub const FontSet = struct {
         const reg = try loadFirst(allocator, io, lib, &regular_candidates);
         faces[0] = reg.face;
         face_data[0] = reg.data;
-        const bold = try loadFirst(allocator, io, lib, &bold_candidates);
+        // 粗体: 粗体文件不可用时回退常规文件(重新加载, 两个 face 生命周期独立)。
+        const bold = loadFirst(allocator, io, lib, &bold_candidates) catch
+            try loadFirst(allocator, io, lib, &regular_candidates);
         faces[1] = bold.face;
         face_data[1] = bold.data;
 
@@ -252,14 +262,38 @@ fn loadFirst(
     candidates: []const FontCandidate,
 ) !LoadedFont {
     for (candidates) |cand| {
-        const data = std.Io.Dir.cwd().readFileAlloc(io, cand.path, allocator, .limited(64 << 20)) catch continue;
-        var face: ft.FT_Face = null;
-        const err = ft.FT_New_Memory_Face(lib, data.ptr, @intCast(data.len), cand.face_index, &face);
-        if (err != 0) {
-            allocator.free(data);
-            continue;
+        if (tryLoad(allocator, io, lib, cand.path, cand.face_index)) |f| return f;
+    }
+    // Windows 兜底: 系统盘不在 C: 时按 %WINDIR% 定位系统字体。
+    if (@import("builtin").os.tag == .windows) {
+        const environ: std.process.Environ = .{ .block = .{ .use_global = true } };
+        const windir = std.process.Environ.getAlloc(environ, allocator, "WINDIR") catch null;
+        defer if (windir) |w| allocator.free(w);
+        if (windir) |w| {
+            const names = [_][]const u8{ "msyh.ttc", "simhei.ttf", "msyhbd.ttc", "segoeui.ttf", "segoeuib.ttf" };
+            var buf: [std.fs.max_path_bytes]u8 = undefined;
+            for (names) |name| {
+                const p = std.fmt.bufPrint(&buf, "{s}/Fonts/{s}", .{ w, name }) catch continue;
+                if (tryLoad(allocator, io, lib, p, 0)) |f| return f;
+            }
         }
-        return .{ .face = face, .data = data };
     }
     return error.FontFaceFailed;
+}
+
+fn tryLoad(
+    allocator: std.mem.Allocator,
+    io: std.Io,
+    lib: ft.FT_Library,
+    path: []const u8,
+    face_index: c_long,
+) ?LoadedFont {
+    const data = std.Io.Dir.cwd().readFileAlloc(io, path, allocator, .limited(64 << 20)) catch return null;
+    var face: ft.FT_Face = null;
+    const err = ft.FT_New_Memory_Face(lib, data.ptr, @intCast(data.len), face_index, &face);
+    if (err != 0) {
+        allocator.free(data);
+        return null;
+    }
+    return .{ .face = face, .data = data };
 }

@@ -112,9 +112,20 @@ pub const App = struct {
                 if (std.fs.path.dirname(d1)) |d2| self.asset_root = d2;
             }
         }
+        // 交换链参数: smoke 模式用 immediate 呈现(无人值守验证, 避免 vsync 阻塞);
+        // 交互模式用 mailbox(不支持时回落 vsync)。
+        const mode: rhi.PresentMode = if (config.smoke_frames != 0) .immediate else .mailbox;
+        for (0..self.manager.count()) |i| {
+            const w = self.manager.windowAt(i);
+            if (!self.device.setSwapchainParameters(&w.platform, .{ .present_mode = mode })) {
+                if (mode == .mailbox) _ = self.device.setSwapchainParameters(&w.platform, .{ .present_mode = .vsync });
+            }
+        }
+
         const win0 = self.manager.windowAt(0);
+        // 注意: 不能对 self.renderer 挂 errdefer —— 失败时该字段仍是 undefined,
+        // deinit 未初始化结构体会导致挂死; UiRenderer.init 内部已保证失败时自行清理。
         self.renderer = try ui.UiRenderer.init(allocator, io, &self.device, &win0.platform, self.asset_root);
-        errdefer self.renderer.deinit();
 
         self.running = true;
     }

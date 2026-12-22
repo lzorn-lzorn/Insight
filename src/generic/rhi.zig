@@ -386,6 +386,9 @@ pub const SwapchainParameters = struct {
 /// 引擎据此选择实现路径; 声明的能力不满足时按"创建失败/命令不生效"契约处理。
 pub const Capabilities = struct {
     backend_name: []const u8 = "",
+    /// 后端原生着色器格式: D3D12/D3D11 → dxil, Vulkan → spirv, Metal → msl。
+    /// 上层据此选 ShaderBinary(DXIL/SPIRV 为构建期 shadercross/dxc 产物, MSL 为源码)。
+    preferred_shader_format: ShaderFormat = .msl,
     explicit_barriers: bool = false, // SDL_GPU 按 pass 自动同步
     multiple_queues: bool = false, // 单队列, Copy/Compute 折叠
     bind_groups: bool = false, // 槽位直绑, 无 descriptor set

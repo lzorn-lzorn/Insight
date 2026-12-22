@@ -94,7 +94,6 @@ const vs_msl: [:0]const u8 =
     \\}
     \\
 ;
-
 const fs_msl: [:0]const u8 =
     \\#include <metal_stdlib>
     \\using namespace metal;
@@ -131,6 +130,14 @@ const fs_msl: [:0]const u8 =
     \\}
     \\
 ;
+
+// D3D12/Vulkan 后端用预编译二进制(源: shaders/ui_common.hlsl + 变体, dxc 编译;
+// 重编: build/compile-shaders.ps1)。Metal 后端直接吃上面的 MSL 源码。
+// 按 Rhi 能力 preferred_shader_format 选择。
+const vs_dxil: []const u8 = @embedFile("shaders/ui_vs.dxil");
+const fs_dxil: []const u8 = @embedFile("shaders/ui_fs.dxil");
+const vs_spv: []const u8 = @embedFile("shaders/ui_vs.spv");
+const fs_spv: []const u8 = @embedFile("shaders/ui_fs.spv");
 
 pub const UiRenderer = struct {
     allocator: std.mem.Allocator,
@@ -199,9 +206,19 @@ pub const UiRenderer = struct {
         errdefer device.releaseTransferBuffer(vtransfer);
 
         const sw_format = device.swapchainFormat(window);
-        const vsh = try device.createShader(.{ .format = .msl, .stage = .vertex, .entrypoint = "vs_main", .code = vs_msl });
+        // 着色器按后端选格式: D3D12 → DXIL, Vulkan → SPIRV, Metal → MSL。
+        const shader_fmt = device.getCapabilities().preferred_shader_format;
+        const vsh = switch (shader_fmt) {
+            .dxil => try device.createShader(.{ .format = .dxil, .stage = .vertex, .entrypoint = "vs_main", .code = vs_dxil }),
+            .spirv => try device.createShader(.{ .format = .spirv, .stage = .vertex, .entrypoint = "vs_main", .code = vs_spv }),
+            .msl => try device.createShader(.{ .format = .msl, .stage = .vertex, .entrypoint = "vs_main", .code = vs_msl }),
+        };
         defer device.releaseShader(vsh);
-        const fsh = try device.createShader(.{ .format = .msl, .stage = .fragment, .entrypoint = "fs_main", .code = fs_msl });
+        const fsh = switch (shader_fmt) {
+            .dxil => try device.createShader(.{ .format = .dxil, .stage = .fragment, .entrypoint = "fs_main", .code = fs_dxil }),
+            .spirv => try device.createShader(.{ .format = .spirv, .stage = .fragment, .entrypoint = "fs_main", .code = fs_spv }),
+            .msl => try device.createShader(.{ .format = .msl, .stage = .fragment, .entrypoint = "fs_main", .code = fs_msl }),
+        };
         defer device.releaseShader(fsh);
 
         const layouts = [_]rhi.VertexBufferLayout{.{
@@ -334,6 +351,8 @@ pub const UiRenderer = struct {
     // ============================ 帧接口 ============================
 
     pub fn beginFrame(self: *UiRenderer) void {
+        // 上一帧命令已提交: 此刻释放图集扩容退役的旧纹理是安全的。
+        self.atlas.releaseRetired();
         self.hit.clearRetainingCapacity();
     }
 
@@ -386,11 +405,11 @@ pub const UiRenderer = struct {
                 self.device.unmapTransferBuffer(tb);
             }
         }
-        // 字形图集整图上传
+        // 字形图集整图上传(RGBA8: 白字形 + 覆盖率 alpha)
         var atlas_tb: rhi.TransferBufferId = .{ .index = 0, .generation = 0 };
         var atlas_upload: bool = false;
         if (self.atlas.takeDirty()) {
-            const n = @as(usize, self.atlas.size) * self.atlas.size;
+            const n = @as(usize, self.atlas.size) * self.atlas.size * 4;
             const tb: ?rhi.TransferBufferId = self.device.createTransferBuffer(@intCast(n)) catch null;
             if (tb) |t| {
                 if (self.device.mapTransferBuffer(t)) |dst| {
@@ -443,8 +462,10 @@ pub const UiRenderer = struct {
         const pass = cmd.beginRenderPass(&.{.{ .swapchain = .{
             .clear = .{ .r = 0.06, .g = 0.09, .b = 0.14, .a = 1.0 },
         } }}) orelse return;
-        const vw: u32 = @intFromFloat(@ceil(self.pt_w * self.scale));
-        const vh: u32 = @intFromFloat(@ceil(self.pt_h * self.scale));
+        // 视口/裁剪以实际交换链纹理尺寸为准(点×scale 存在浮点往返与窗口尺寸
+        // 变化时间差, 越界 scissor 会被 SDL 断言终止); headless 后端回落到计算值。
+        const vw: u32 = if (frame.width > 0) frame.width else @intFromFloat(@ceil(self.pt_w * self.scale));
+        const vh: u32 = if (frame.height > 0) frame.height else @intFromFloat(@ceil(self.pt_h * self.scale));
         self.renderCommands(pass, self.cmds.items, .{ vw, vh });
         pass.end();
     }
@@ -478,15 +499,24 @@ pub const UiRenderer = struct {
     }
 
     fn clipToPx(self: *UiRenderer, clip_id: u32, viewport_px: [2]u32) rhi.Rect {
+        const vw: i32 = @intCast(viewport_px[0]);
+        const vh: i32 = @intCast(viewport_px[1]);
         if (clip_id == 0 or clip_id > self.clips.items.len) {
-            return .{ .x = 0, .y = 0, .w = @intCast(viewport_px[0]), .h = @intCast(viewport_px[1]) };
+            return .{ .x = 0, .y = 0, .w = vw, .h = vh };
         }
         const c = self.clips.items[clip_id - 1];
         const x: i32 = @intFromFloat(@floor(c.x * self.scale));
         const y: i32 = @intFromFloat(@floor(c.y * self.scale));
         const w: i32 = @intFromFloat(@ceil(c.w * self.scale));
         const h: i32 = @intFromFloat(@ceil(c.h * self.scale));
-        return .{ .x = x, .y = y, .w = w, .h = h };
+        // 与渲染目标求交: 浮点往返误差(点→像素→点)可能造成 1px 越界,
+        // SDL 对越界 scissor 直接断言终止, 这里防御性钳制到目标内。
+        const x0 = @max(x, 0);
+        const y0 = @max(y, 0);
+        const x1 = @min(x + w, vw);
+        const y1 = @min(y + h, vh);
+        if (x1 <= x0 or y1 <= y0) return .{ .x = 0, .y = 0, .w = 0, .h = 0 };
+        return .{ .x = x0, .y = y0, .w = x1 - x0, .h = y1 - y0 };
     }
 
     // ============================ 命中测试 ============================
@@ -1173,7 +1203,7 @@ pub const UiRenderer = struct {
                     .w = @as(f32, @floatFromInt(g.width)) / self.scale,
                     .h = @as(f32, @floatFromInt(g.height)) / self.scale,
                 };
-                try self.pushQuad(self.atlas.tex, gr, .{ g.u0, g.v0, g.u1, g.v1 }, color, .{ 0, 0, 0, -2 }, clip);
+                try self.pushQuad(self.atlas.tex, gr, .{ g.u0, g.v0, g.u1, g.v1 }, color, .{ 0, 0, 0, -1 }, clip);
                 pen_x += r.advance;
             }
             base_y += line_h;
@@ -1331,7 +1361,7 @@ pub const UiRenderer = struct {
                 .w = @as(f32, @floatFromInt(g.width)) / self.scale,
                 .h = @as(f32, @floatFromInt(g.height)) / self.scale,
             };
-            try self.pushQuad(self.atlas.tex, gr, .{ g.u0, g.v0, g.u1, g.v1 }, color, .{ 0, 0, 0, -2 }, clip);
+            try self.pushQuad(self.atlas.tex, gr, .{ g.u0, g.v0, g.u1, g.v1 }, color, .{ 0, 0, 0, -1 }, clip);
             pen_x += r.advance;
         }
     }

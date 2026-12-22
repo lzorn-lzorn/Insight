@@ -5,6 +5,9 @@
     path = external/SDL
     url = https://github.com/libsdl-org/SDL.git
     branch = release-3.4.22
+[submodule "external/freetype"]
+    path = external/freetype
+    url = https://gitlab.freedesktop.org/freetype/freetype
 [submodule "external/assimp"]
     path = external/assimp
     url = https://github.com/assimp/assimp.git

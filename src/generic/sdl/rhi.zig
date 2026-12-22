@@ -71,7 +71,15 @@ pub const Rhi = struct {
     pub fn getCapabilities(self: *Rhi) rhi.Capabilities {
         // SDL_GPU 的事实能力面(见 ../rhi.zig 契约注释): 除 backend_name 外全部为 false 默认,
         // 与 SDL 3.4.22 绑定核实一致 —— 显式 barrier/多队列/bind group 等为"内建/不存在"。
-        return .{ .backend_name = self.device.driver() };
+        const driver_name = self.device.driver();
+        // 着色器格式按驱动选: D3D12/D3D11 → DXIL, Vulkan → SPIRV, Metal 及其它 → MSL。
+        const fmt: rhi.ShaderFormat = if (std.mem.startsWith(u8, driver_name, "direct3d"))
+            .dxil
+        else if (std.mem.eql(u8, driver_name, "vulkan"))
+            .spirv
+        else
+            .msl;
+        return .{ .backend_name = driver_name, .preferred_shader_format = fmt };
     }
     pub fn claimWindow(self: *Rhi, w: *win.Window) Error!void {
         try self.device.claimWindow(w);
